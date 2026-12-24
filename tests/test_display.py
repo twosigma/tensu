@@ -14,6 +14,8 @@
 
 from unittest import mock
 from app import display
+from app.defaults import Filters, ViewOptions
+from tensu import Tensu
 import unittest
 import logging
 import sys
@@ -81,3 +83,27 @@ class DisplayTests(unittest.TestCase):
 
     def get_max_lines(self):
         assert display.get_max_lines("one\ntwo\nthree\n\nfour\nfivesix\n") == 7
+
+    def test_not_passing_view_filters_mixed_events(self):
+        app = Tensu.__new__(Tensu)
+        app.state = {"view": ViewOptions.NOT_PASSING}
+        app.filters = []
+        passing = {"check": {"state": "passing", "status": 0, "output": "disk"}}
+        failing = {"check": {"state": "failing", "status": 2, "output": "disk"}}
+        flapping = {"check": {"state": "flapping", "status": 0, "output": "cpu"}}
+        events = [passing, failing, flapping]
+
+        self.assertEqual(app.apply_filters(events), [failing, flapping])
+        app.set_filter(Filters.EVENT_OUTPUT_REGEX, "disk")
+        self.assertEqual(app.apply_filters(events), [failing])
+
+        app.state["view"] = ViewOptions.ALL
+        self.assertEqual(app.apply_filters(events), [passing, failing])
+
+    def test_not_passing_view_uses_status_for_empty_state(self):
+        app = Tensu.__new__(Tensu)
+        app.state = {"view": ViewOptions.NOT_PASSING}
+        app.filters = []
+        passing = {"check": {"state": "", "status": 0}}
+        warning = {"check": {"state": "", "status": 1}}
+        self.assertEqual(app.apply_filters([passing, warning]), [warning])
