@@ -478,10 +478,21 @@ class Tensu:
 
         return self.state["view"] == ViewOptions.SILENCED
 
+    @staticmethod
+    def is_not_passing(event):
+        """Mirror the event selector, falling back to status for an empty state."""
+        check = event["check"]
+        if check.get("state"):
+            return check["state"] != "passing"
+        return check["status"] != 0
+
     def apply_filters(self, items):
-        """Filters events and silenced items from the user supplied regex filters."""
+        """Apply the current view and user-supplied regex filters."""
 
         filtered = items
+        if self.state["view"] == ViewOptions.NOT_PASSING:
+            filtered = list(filter(self.is_not_passing, items))
+
         for f in self.filters:
             r = re.compile(f["value"])
             if self.view_state_is_events():
